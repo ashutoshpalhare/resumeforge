@@ -14,4 +14,16 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+
+  it("matches the home page under a GitHub Pages project path", () => {
+    const router = createRouter({
+      routeTree,
+      basepath: "/resumeforge",
+      context: { queryClient: new QueryClient() },
+    });
+
+    const matches = router.matchRoutes("/resumeforge/");
+
+    expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
+  });
 });

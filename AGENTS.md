@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Static hosting uses TanStack Start build-time prerendering; keep resume editing, persistence, ATS analysis, and optimization client-side so deployed static builds need no request-time service.
