@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { createRouter, rootRouteId } from "@tanstack/react-router";
+import { createMemoryHistory, createRouter, rootRouteId } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
 
 import { routeTree } from "@/routeTree.gen";
@@ -19,10 +19,11 @@ describe("App routing", () => {
     const router = createRouter({
       routeTree,
       basepath: "/resumeforge",
+      history: createMemoryHistory({ initialEntries: ["/resumeforge/"] }),
       context: { queryClient: new QueryClient() },
     });
 
-    const matches = router.matchRoutes("/resumeforge/");
+    const matches = router.matchRoutes(router.latestLocation);
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
