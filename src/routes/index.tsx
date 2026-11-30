@@ -56,7 +56,7 @@ function Studio() {
   const [tab, setTab] = useState<string>("personal");
   const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
   const score = useMemo(() => (resume.jobDescription.trim() ? buildReport(resume).score : null), [resume]);
-  const Active = TABS.find((t) => t.id === tab)!.el;
+  const Active = TABS.find((t) => t.id === tab)?.el ?? PersonalEditor;
   const groups = ["Resume", "Target", "Output"];
 
   return (
