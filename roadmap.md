@@ -6,3 +6,4 @@
 - [x] Add GitHub Actions Pages deployment workflow
 - [x] Verify automatic production build, Pages base-path config, route matching, ATS/optimization, print text, and responsive layouts
 - [ ] Run the first GitHub Pages workflow — requires a GitHub repository with Pages enabled
+- [ ] Expand the resume template library and add direct, document-style editing with saved formatting, undo/redo, and A4 multi-page export while preserving existing ATS, backups, and static hosting
