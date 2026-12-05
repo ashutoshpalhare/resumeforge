@@ -8,7 +8,37 @@ export type SectionKey =
   | "achievements"
   | "custom";
 
-export type TemplateId = "classic" | "modern" | "compact";
+export type TemplateId =
+  | "classic"
+  | "modern"
+  | "compact"
+  | "corporate"
+  | "creative"
+  | "executive"
+  | "developer"
+  | "academic"
+  | "minimal"
+  | "editorial"
+  | "federal"
+  | "scholar";
+
+export type ResumePageSize = "a4" | "letter";
+
+export interface RichDocumentNode {
+  type: string;
+  text?: string;
+  attrs?: Record<string, string | number | boolean | null>;
+  marks?: { type: string; attrs?: Record<string, string | number | boolean | null> }[];
+  content?: RichDocumentNode[];
+}
+
+export interface ResumeDocumentState {
+  version: 1;
+  pageSize: ResumePageSize;
+  blocks: Record<string, RichDocumentNode>;
+  itemIds: Record<string, string[]>;
+  sectionLabels: Partial<Record<SectionKey, string>>;
+}
 
 export interface Personal {
   fullName: string;
@@ -78,6 +108,8 @@ export interface Resume {
   sectionOrder: SectionKey[];
   hidden: SectionKey[];
   jobDescription: string;
+  /** Optional for backwards compatibility with existing local saves and JSON backups. */
+  document?: ResumeDocumentState;
 }
 
 export const SECTION_LABELS: Record<SectionKey, string> = {

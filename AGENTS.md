@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - Static hosting uses TanStack Start build-time prerendering; keep resume editing, persistence, ATS analysis, and optimization client-side so deployed static builds need no request-time service.
+- Keep semantic resume text canonical; store versioned, allow-listed document formatting separately and synchronize direct edits through shared helpers so ATS, rewrites, backups, and text exports stay content-based.
