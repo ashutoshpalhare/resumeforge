@@ -4,6 +4,7 @@ import Color from "@tiptap/extension-color";
 import FontFamily from "@tiptap/extension-font-family";
 import TextAlign from "@tiptap/extension-text-align";
 import TextStyle from "@tiptap/extension-text-style";
+import Underline from "@tiptap/extension-underline";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import type { RichDocumentNode } from "@/lib/resume/types";
@@ -50,17 +51,19 @@ const extensions = [
   TextStyle,
   Color.configure({ types: ["textStyle"] }),
   FontFamily.configure({ types: ["textStyle"] }),
+  Underline,
   TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right", "justify"] }),
   ResumeFontSize,
   ResumeParagraphStyle,
 ];
 
-function plainTextDocument(value: string): RichDocumentNode {
+function plainTextDocument(value: string, nodeType: "paragraph" | "heading", headingLevel: 1 | 2 | 3): RichDocumentNode {
   const paragraphs = value.split("\n").map((line) => ({
-    type: "paragraph",
+    type: nodeType,
+    ...(nodeType === "heading" ? { attrs: { level: headingLevel } } : {}),
     ...(line ? { content: [{ type: "text", text: line }] } : {}),
   }));
-  return { type: "doc", content: paragraphs.length ? paragraphs : [{ type: "paragraph" }] };
+  return { type: "doc", content: paragraphs.length ? paragraphs : [{ type: nodeType, ...(nodeType === "heading" ? { attrs: { level: headingLevel } } : {}) }] };
 }
 
 export function RichTextBlock({
@@ -71,6 +74,8 @@ export function RichTextBlock({
   onActivate,
   className,
   editable = true,
+  nodeType = "paragraph",
+  headingLevel = 2,
 }: {
   label: string;
   value: string;
@@ -79,11 +84,13 @@ export function RichTextBlock({
   onActivate: (editor: Editor) => void;
   className?: string;
   editable?: boolean;
+  nodeType?: "paragraph" | "heading";
+  headingLevel?: 1 | 2 | 3;
 }) {
   const latestValue = useRef(value);
   const editor = useEditor({
     extensions,
-    content: content ?? plainTextDocument(value),
+    content: content ?? plainTextDocument(value, nodeType, headingLevel),
     editable,
     immediatelyRender: false,
     editorProps: {
@@ -105,9 +112,9 @@ export function RichTextBlock({
   useEffect(() => {
     if (!editor || latestValue.current === value) return;
     const currentText = editor.getText({ blockSeparator: "\n" });
-    if (currentText !== value) editor.commands.setContent(content ?? plainTextDocument(value), { emitUpdate: false });
+    if (currentText !== value) editor.commands.setContent(content ?? plainTextDocument(value, nodeType, headingLevel), { emitUpdate: false });
     latestValue.current = value;
-  }, [content, editor, value]);
+  }, [content, editor, headingLevel, nodeType, value]);
 
   if (!editor) return <span aria-label={label}>{value}</span>;
   return <EditorContent editor={editor} />;

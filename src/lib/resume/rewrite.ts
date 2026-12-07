@@ -37,9 +37,11 @@ export function rewriteSummary(r: Resume): string {
     ...r.skills.filter((s) => matched.includes(s.toLowerCase())),
     ...r.skills.filter((s) => !matched.includes(s.toLowerCase())),
   ].slice(0, 5);
-  const title = r.personal.title || r.experience[0]?.role || "Professional";
+  const title = r.personal.title || r.experience[0]?.role || "";
   const companies = r.experience.slice(0, 2).map((e) => e.company).filter(Boolean);
-  const first = `${title} with ${yrs > 0 ? `${yrs}+ years of` : "hands-on"} experience${skillsOrdered.length ? ` in ${listJoin(skillsOrdered)}` : ""}.`;
+  const first = title
+    ? `${title}${yrs > 0 ? ` with ${yrs}+ years of experience` : ""}${skillsOrdered.length ? ` in ${listJoin(skillsOrdered)}` : ""}.`
+    : skillsOrdered.length ? `Experience in ${listJoin(skillsOrdered)}.` : "";
   const best = r.experience.flatMap((e) => e.bullets).find((b) => /\d/.test(b));
   const second = best ? `Recent impact: ${lowerFirst(rewriteBullet(best))}.` : "";
   const third = companies.length ? `Experience across ${listJoin(companies)}.` : "";
@@ -63,7 +65,7 @@ export function proposals(r: Resume): RewriteProposal[] {
   const out: RewriteProposal[] = [];
   if (r.summary.trim() || r.experience.length) {
     const after = rewriteSummary(r);
-    if (after !== r.summary) out.push({ id: "summary", kind: "summary", label: "Professional summary", before: r.summary, after });
+    if (after && after !== r.summary) out.push({ id: "summary", kind: "summary", label: "Professional summary", before: r.summary, after });
   }
   r.experience.forEach((e) =>
     e.bullets.forEach((b, i) => {

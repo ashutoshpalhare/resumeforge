@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Resume } from "./types";
 import { uid } from "./types";
 import { createBlankResume, createSampleResume } from "./sample";
+import { ensureDocument, normalizeResume, reconcileResume } from "./document";
 
 const KEY = "resumeforge:v1";
 
@@ -30,7 +31,8 @@ interface Ctx {
 const ResumeCtx = createContext<Ctx | null>(null);
 
 function initial(): Persisted {
-  const r = createSampleResume();
+  const sample = createSampleResume();
+  const r = { ...sample, document: ensureDocument(sample) };
   return { resumes: [r], activeId: r.id, baselines: {} };
 }
 
@@ -43,8 +45,23 @@ export function ResumeProvider({ children }: { children: ReactNode }) {
     try {
       const raw = localStorage.getItem(KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as Persisted;
-        if (parsed.resumes?.length) setState(parsed);
+        const parsed = JSON.parse(raw) as Partial<Persisted>;
+        const resumes = Array.isArray(parsed.resumes)
+          ? parsed.resumes.flatMap((stored) => {
+              const normalized = normalizeResume(stored);
+              return normalized ? [{ ...normalized, document: ensureDocument(normalized) }] : [];
+            })
+          : [];
+        if (resumes.length) {
+          const activeId = resumes.some((item) => item.id === parsed.activeId) ? parsed.activeId : resumes[0]?.id;
+          const baselines = Object.fromEntries(
+            Object.entries(parsed.baselines ?? {}).flatMap(([id, stored]) => {
+              const normalized = normalizeResume(stored);
+              return normalized ? [[id, { ...normalized, document: ensureDocument(normalized) }]] : [];
+            }),
+          );
+          if (activeId) setState({ resumes, activeId, baselines });
+        }
       }
     } catch {
       /* ignore corrupt storage */
@@ -67,7 +84,7 @@ export function ResumeProvider({ children }: { children: ReactNode }) {
   const update = useCallback((fn: (r: Resume) => Resume) => {
     setState((s) => ({
       ...s,
-      resumes: s.resumes.map((r) => (r.id === s.activeId ? { ...fn(r), updatedAt: Date.now() } : r)),
+      resumes: s.resumes.map((r) => (r.id === s.activeId ? { ...reconcileResume(r, fn(r)), updatedAt: Date.now() } : r)),
     }));
   }, []);
 
@@ -86,18 +103,21 @@ export function ResumeProvider({ children }: { children: ReactNode }) {
         }),
       createNew: (sample) =>
         setState((s) => {
-          const r = sample ? createSampleResume() : createBlankResume();
+          const blank = sample ? createSampleResume() : createBlankResume();
+          const r = { ...blank, document: ensureDocument(blank) };
           return { ...s, resumes: [...s.resumes, r], activeId: r.id };
         }),
       remove: (id) =>
         setState((s) => {
           const rest = s.resumes.filter((r) => r.id !== id);
-          const resumes = rest.length ? rest : [createBlankResume()];
+          const blank = createBlankResume();
+          const resumes = rest.length ? rest : [{ ...blank, document: ensureDocument(blank) }];
           return { ...s, resumes, activeId: resumes[0].id };
         }),
       reset: () =>
         setState((s) => {
-          const blank = { ...createBlankResume(), id: resume.id, name: resume.name };
+          const base = { ...createBlankResume(), id: resume.id, name: resume.name };
+          const blank = { ...base, document: ensureDocument(base) };
           const baselines = { ...s.baselines };
           delete baselines[resume.id];
           return { ...s, baselines, resumes: s.resumes.map((r) => (r.id === resume.id ? blank : r)) };
@@ -106,7 +126,8 @@ export function ResumeProvider({ children }: { children: ReactNode }) {
         setState((s) => ({ ...s, resumes: s.resumes.map((r) => (r.id === s.activeId ? { ...r, name } : r)) })),
       importResume: (r) =>
         setState((s) => {
-          const copy: Resume = { ...structuredClone(r), id: uid(), updatedAt: Date.now() };
+          const normalized = normalizeResume(r) ?? createBlankResume();
+          const copy: Resume = { ...normalized, document: ensureDocument(normalized), id: uid(), updatedAt: Date.now() };
           return { ...s, resumes: [...s.resumes, copy], activeId: copy.id };
         }),
       setBaseline: () =>

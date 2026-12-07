@@ -1,13 +1,4 @@
-import type { TemplateId, TemplateCategory } from "./types";
-
-export type TemplateCategory =
-  | "ATS-friendly"
-  | "Modern"
-  | "Corporate"
-  | "Creative"
-  | "Executive"
-  | "Developer"
-  | "Academic";
+import type { TemplateCategory, TemplateId } from "./types";
 
 export interface ResumeTemplate {
   id: TemplateId;
@@ -53,5 +44,9 @@ export function isTemplateId(value: unknown): value is TemplateId {
 }
 
 export function templateFor(id: TemplateId): ResumeTemplate {
-  return RESUME_TEMPLATES.find((template) => template.id === id) ?? RESUME_TEMPLATES[0]!;
+  const found = RESUME_TEMPLATES.find((template) => template.id === id);
+  if (found) return found;
+  const fallback = RESUME_TEMPLATES.find((template) => template.id === "classic");
+  if (!fallback) throw new Error("The Classic resume template is missing.");
+  return fallback;
 }

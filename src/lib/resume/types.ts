@@ -22,6 +22,15 @@ export type TemplateId =
   | "federal"
   | "scholar";
 
+export type TemplateCategory =
+  | "ATS-friendly"
+  | "Modern"
+  | "Corporate"
+  | "Creative"
+  | "Executive"
+  | "Developer"
+  | "Academic";
+
 export type ResumePageSize = "a4" | "letter";
 
 export interface RichDocumentNode {

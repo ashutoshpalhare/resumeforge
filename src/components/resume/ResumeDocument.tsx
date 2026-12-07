@@ -1,108 +1,248 @@
+import type { Editor } from "@tiptap/react";
+import { blockItemId, blockKey, sectionLabel } from "@/lib/resume/document";
+import { fmtDate, visibleSections } from "@/lib/resume/format";
 import type { Resume, SectionKey } from "@/lib/resume/types";
-import { SECTION_LABELS } from "@/lib/resume/types";
-import { contactLine, fmtDate, fmtRange, visibleSections } from "@/lib/resume/format";
+import { templateFor } from "@/lib/resume/templates";
 import { cn } from "@/lib/utils";
+import { RichTextBlock } from "./RichTextBlock";
 
-/**
- * ATS-safe resume: single column, real text, standard headings,
- * no tables, icons, images or graphics.
- */
-export function ResumeDocument({ resume, className }: { resume: Resume; className?: string }) {
-  const t = resume.template;
-  const styles = {
-    classic: { root: "font-resume-serif text-[10.5pt] leading-[1.4]", name: "text-[22pt] text-center", head: "text-center", h2: "uppercase tracking-[0.12em] text-[10pt] font-bold border-b border-paper-rule pb-0.5 mt-4 mb-1.5", gap: "space-y-2.5" },
-    modern: { root: "font-resume-sans text-[10pt] leading-[1.45]", name: "text-[24pt] tracking-tight", head: "", h2: "text-[11pt] font-bold text-paper-accent mt-4 mb-1.5", gap: "space-y-3" },
-    compact: { root: "font-resume-sans text-[9.5pt] leading-[1.35]", name: "text-[18pt]", head: "", h2: "uppercase text-[9pt] font-bold tracking-wide border-b border-paper-rule mt-3 mb-1", gap: "space-y-1.5" },
-  }[t];
+type TextChange = (key: string, value: string, content: Parameters<NonNullable<React.ComponentProps<typeof RichTextBlock>["onChange"]>>[1]) => void;
 
+export function ResumeDocument({
+  resume,
+  className,
+  editable = true,
+  onTextChange,
+  onActivate,
+}: {
+  resume: Resume;
+  className?: string;
+  editable?: boolean;
+  onTextChange?: TextChange;
+  onActivate?: (editor: Editor) => void;
+}) {
+  const template = templateFor(resume.template);
+  const pageSize = resume.document?.pageSize ?? "letter";
   const p = resume.personal;
-  const render = (key: SectionKey) => {
-    const H = (label: string) => <h2 className={styles.h2}>{label}</h2>;
+
+  const rich = (
+    key: string,
+    label: string,
+    value: string,
+    fieldClass = "",
+    nodeType: "paragraph" | "heading" = "paragraph",
+    headingLevel: 1 | 2 | 3 = 2,
+  ) => (
+    <RichTextBlock
+      key={key}
+      label={label}
+      value={value}
+      content={resume.document?.blocks[key]}
+      editable={editable}
+      nodeType={nodeType}
+      headingLevel={headingLevel}
+      className={cn("resume-editable min-h-[1em] min-w-[0.3em] outline-none", editable && "cursor-text")}
+      onChange={(nextValue, content) => onTextChange?.(key, nextValue, content)}
+      onActivate={(editor) => onActivate?.(editor)}
+    />
+  );
+
+  const heading = (key: SectionKey, label = sectionLabel(resume, key)) => (
+    <div className={template.heading}>
+      {rich(blockKey("heading", key), `${label} section heading`, label, "w-full", "heading", 2)}
+    </div>
+  );
+
+  const renderSection = (key: SectionKey) => {
     switch (key) {
       case "summary":
-        return resume.summary ? <section key={key}>{H("Summary")}<p>{resume.summary}</p></section> : null;
-      case "experience":
-        return resume.experience.length ? (
+        return resume.summary || editable ? (
           <section key={key}>
-            {H("Experience")}
-            <div className={styles.gap}>
-              {resume.experience.map((e) => (
-                <div key={e.id}>
-                  <div className="flex justify-between gap-4">
-                    <p><strong>{e.role}</strong>{e.company && <>, {e.company}</>}{e.location && <span>, {e.location}</span>}</p>
-                    <p className="shrink-0">{fmtRange(e.start, e.end, e.current)}</p>
+            {heading(key)}
+            {rich(blockKey("summary"), "Professional summary", resume.summary, "w-full")}
+          </section>
+        ) : null;
+      case "experience":
+        return resume.experience.length || editable ? (
+          <section key={key}>
+            {heading(key)}
+            <div className={template.sectionGap}>
+              {resume.experience.map((entry) => {
+                const start = fmtDate(entry.start);
+                const end = entry.current ? "Present" : fmtDate(entry.end);
+                return (
+                  <div className="resume-entry" key={entry.id}>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+                      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1">
+                        <div className="font-bold">{rich(blockKey("experience", entry.id, "role"), "Job title", entry.role)}</div>
+                        {entry.company && <span aria-hidden=\"true\">,</span>}
+                        {rich(blockKey("experience", entry.id, "company"), "Employer", entry.company)}
+                        {entry.location && <span className="text-paper-muted">· {entry.location}</span>}
+                        {entry.location && rich(blockKey("experience", entry.id, "location"), "Work location", entry.location, "sr-only")}
+                      </div>
+                      <div className="flex shrink-0 items-baseline gap-1 text-right text-paper-muted">
+                        {(start || editable) && rich(blockKey("experience", entry.id, "start"), "Job start date", start)}
+                        {(start || end) && <span aria-hidden=\"true\">–</span>}
+                        {(end || editable) && rich(blockKey("experience", entry.id, "end"), "Job end date", end)}
+                      </div>
+                    </div>
+                    {entry.bullets.length > 0 && (
+                      <ul className="mt-0.5 list-disc space-y-0.5 pl-5">
+                        {entry.bullets.map((bullet, index) => {
+                          const itemId = blockItemId(resume, `experience/${entry.id}/bullets`, index);
+                          return <li key={itemId}>{rich(blockKey("experience", entry.id, "bullets", itemId), `Experience achievement ${index + 1}`, bullet, "w-full")}</li>;
+                        })}
+                      </ul>
+                    )}
                   </div>
-                  <ul className="list-disc pl-5 mt-0.5">
-                    {e.bullets.filter(Boolean).map((b, i) => <li key={i}>{b}</li>)}
-                  </ul>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         ) : null;
       case "education":
-        return resume.education.length ? (
+        return resume.education.length || editable ? (
           <section key={key}>
-            {H("Education")}
-            <div className={styles.gap}>
-              {resume.education.map((e) => (
-                <div key={e.id}>
-                  <div className="flex justify-between gap-4">
-                    <p><strong>{e.degree}</strong>{e.school && <>, {e.school}</>}{e.location && <>, {e.location}</>}</p>
-                    <p className="shrink-0">{fmtRange(e.start, e.end)}</p>
+            {heading(key)}
+            <div className={template.sectionGap}>
+              {resume.education.map((entry) => (
+                <div className="resume-entry" key={entry.id}>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-1">
+                      <div className="font-bold">{rich(blockKey("education", entry.id, "degree"), "Degree or program", entry.degree)}</div>
+                      {entry.school && <span aria-hidden="true">,</span>}
+                      {rich(blockKey("education", entry.id, "school"), "School", entry.school)}
+                      {entry.location && <span className="text-paper-muted">· {entry.location}</span>}
+                      {entry.location && rich(blockKey("education", entry.id, "location"), "School location", entry.location, "sr-only")}
+                    </div>
+                    <div className="flex shrink-0 items-baseline gap-1 text-right text-paper-muted">
+                      {rich(blockKey("education", entry.id, "start"), "Education start date", fmtDate(entry.start))}
+                      {(entry.start || entry.end) && <span aria-hidden="true">–</span>}
+                      {rich(blockKey("education", entry.id, "end"), "Education end date", fmtDate(entry.end))}
+                    </div>
                   </div>
-                  {e.details && <p>{e.details}</p>}
+                  {entry.details && rich(blockKey("education", entry.id, "details"), "Education details", entry.details, "mt-0.5 w-full")}
                 </div>
               ))}
             </div>
           </section>
         ) : null;
       case "skills":
-        return resume.skills.length ? <section key={key}>{H("Skills")}<p>{resume.skills.join(", ")}</p></section> : null;
-      case "projects":
-        return resume.projects.length ? (
+        return resume.skills.length || editable ? (
           <section key={key}>
-            {H("Projects")}
-            <div className={styles.gap}>
-              {resume.projects.map((pr) => (
-                <div key={pr.id}>
-                  <p><strong>{pr.name}</strong>{pr.link && <> — {pr.link}</>}</p>
-                  <ul className="list-disc pl-5">{pr.bullets.filter(Boolean).map((b, i) => <li key={i}>{b}</li>)}</ul>
+            {heading(key)}
+            <p className="flex flex-wrap items-baseline gap-x-1">
+              {resume.skills.map((skill, index) => {
+                const itemId = blockItemId(resume, "skills", index);
+                return (
+                  <span className="inline-flex items-baseline" key={itemId}>
+                    {index > 0 && <span aria-hidden="true">, </span>}
+                    {rich(blockKey("skills", itemId), `Skill ${index + 1}`, skill, "resume-inline-editor")}
+                  </span>
+                );
+              })}
+            </p>
+          </section>
+        ) : null;
+      case "projects":
+        return resume.projects.length || editable ? (
+          <section key={key}>
+            {heading(key)}
+            <div className={template.sectionGap}>
+              {resume.projects.map((project) => (
+                <div className="resume-entry" key={project.id}>
+                  <div className="flex flex-wrap items-baseline gap-x-1">
+                    <div className="font-bold">{rich(blockKey("projects", project.id, "name"), "Project name", project.name)}</div>
+                    {project.link && <span aria-hidden="true">·</span>}
+                    {rich(blockKey("projects", project.id, "link"), "Project link", project.link)}
+                  </div>
+                  {project.bullets.length > 0 && (
+                    <ul className="list-disc pl-5">
+                      {project.bullets.map((bullet, index) => {
+                        const itemId = blockItemId(resume, `projects/${project.id}/bullets`, index);
+                        return <li key={itemId}>{rich(blockKey("projects", project.id, "bullets", itemId), `Project detail ${index + 1}`, bullet, "w-full")}</li>;
+                      })}
+                    </ul>
+                  )}
                 </div>
               ))}
             </div>
           </section>
         ) : null;
       case "certifications":
-        return resume.certifications.length ? (
+        return resume.certifications.length || editable ? (
           <section key={key}>
-            {H("Certifications")}
+            {heading(key)}
             <ul className="list-disc pl-5">
-              {resume.certifications.map((c) => (
-                <li key={c.id}>{c.name}{c.issuer && <>, {c.issuer}</>}{c.date && <> ({fmtDate(c.date)})</>}</li>
+              {resume.certifications.map((certification) => (
+                <li className="resume-entry" key={certification.id}>
+                  <span className="inline-flex flex-wrap items-baseline gap-x-1">
+                    <div className="font-bold">{rich(blockKey("certifications", certification.id, "name"), "Certification name", certification.name)}</div>
+                    {certification.issuer && <span aria-hidden="true">,</span>}
+                    {rich(blockKey("certifications", certification.id, "issuer"), "Certification issuer", certification.issuer)}
+                    {certification.date && <span aria-hidden="true">·</span>}
+                    {rich(blockKey("certifications", certification.id, "date"), "Certification date", fmtDate(certification.date))}
+                  </span>
+                </li>
               ))}
             </ul>
           </section>
         ) : null;
       case "achievements":
-        return resume.achievements.filter(Boolean).length ? (
-          <section key={key}>{H("Achievements")}<ul className="list-disc pl-5">{resume.achievements.filter(Boolean).map((a, i) => <li key={i}>{a}</li>)}</ul></section>
+        return resume.achievements.filter(Boolean).length || editable ? (
+          <section key={key}>
+            {heading(key)}
+            <ul className="list-disc pl-5">
+              {resume.achievements.map((achievement, index) => {
+                if (!achievement) return null;
+                const itemId = blockItemId(resume, "achievements", index);
+                return <li key={itemId}>{rich(blockKey("achievements", itemId), `Achievement ${index + 1}`, achievement, "w-full")}</li>;
+              })}
+            </ul>
+          </section>
         ) : null;
       case "custom":
-        return resume.custom.map((c) => (
-          <section key={c.id}>{H(c.title || SECTION_LABELS.custom)}<ul className="list-disc pl-5">{c.items.filter(Boolean).map((a, i) => <li key={i}>{a}</li>)}</ul></section>
+        return resume.custom.map((custom) => (
+          <section key={custom.id}>
+            <div className={template.heading}>
+              {rich(blockKey("custom", custom.id, "title"), "Custom section heading", custom.title, "w-full", "heading", 2)}
+            </div>
+            <ul className="list-disc pl-5">
+              {custom.items.map((item, index) => {
+                const itemId = blockItemId(resume, `custom/${custom.id}/items`, index);
+                return <li key={itemId}>{rich(blockKey("custom", custom.id, "items", itemId), `Custom section item ${index + 1}`, item, "w-full")}</li>;
+              })}
+            </ul>
+          </section>
         ));
     }
   };
 
   return (
-    <article className={cn("bg-paper text-paper-foreground", styles.root, className)}>
-      <header className={styles.head}>
-        <h1 className={cn("font-bold leading-tight", styles.name)}>{p.fullName || "Your Name"}</h1>
-        {p.title && <p className="text-[11pt] mt-0.5">{p.title}</p>}
-        <p className="mt-1">{contactLine(resume).join("  |  ")}</p>
+    <article
+      aria-label="Resume document"
+      className={cn("resume-page bg-paper text-paper-foreground", template.page, pageSize === "a4" ? "resume-page-a4" : "resume-page-letter", className)}
+      data-page-size={pageSize}
+    >
+      <header className={cn("mb-4", template.header)}>
+        {rich(blockKey("personal", "fullName"), "Full name", p.fullName || "Your Name", cn("w-full font-bold leading-tight", template.name), "heading", 1)}
+        {(p.title || editable) && rich(blockKey("personal", "title"), "Professional title", p.title, "mt-0.5 w-full text-[11pt]")}
+        <div className="mt-1 flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0">
+          {([
+            ["email", p.email],
+            ["phone", p.phone],
+            ["location", p.location],
+            ["linkedin", p.linkedin],
+            ["website", p.website],
+          ] as const).filter(([, value]) => value).map(([field, value], index) => (
+            <span className="inline-flex items-baseline gap-2" key={field}>
+              {index > 0 && <span aria-hidden="true">|</span>}
+              {rich(blockKey("personal", field), `Contact ${field}`, value, "resume-inline-editor")}
+            </span>
+          ))}
+        </div>
       </header>
-      {visibleSections(resume).map(render)}
+      {visibleSections(resume).map(renderSection)}
     </article>
   );
 }
