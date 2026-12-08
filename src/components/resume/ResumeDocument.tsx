@@ -1,12 +1,12 @@
 import type { Editor } from "@tiptap/react";
 import { blockItemId, blockKey, sectionLabel } from "@/lib/resume/document";
 import { fmtDate, visibleSections } from "@/lib/resume/format";
-import type { Resume, SectionKey } from "@/lib/resume/types";
+import type { Resume, RichDocumentNode, SectionKey } from "@/lib/resume/types";
 import { templateFor } from "@/lib/resume/templates";
 import { cn } from "@/lib/utils";
 import { RichTextBlock } from "./RichTextBlock";
 
-type TextChange = (key: string, value: string, content: Parameters<NonNullable<React.ComponentProps<typeof RichTextBlock>["onChange"]>>[1]) => void;
+type TextChange = (key: string, value: string, content: RichDocumentNode) => void;
 
 export function ResumeDocument({
   resume,
@@ -77,8 +77,8 @@ export function ResumeDocument({
                         <div className="font-bold">{rich(blockKey("experience", entry.id, "role"), "Job title", entry.role)}</div>
                         {entry.company && <span aria-hidden=\"true\">,</span>}
                         {rich(blockKey("experience", entry.id, "company"), "Employer", entry.company)}
-                        {entry.location && <span className="text-paper-muted">· {entry.location}</span>}
-                        {entry.location && rich(blockKey("experience", entry.id, "location"), "Work location", entry.location, "sr-only")}
+                        {entry.location && <span className="text-paper-muted">·</span>}
+                        {rich(blockKey("experience", entry.id, "location"), "Work location", entry.location, "text-paper-muted")}
                       </div>
                       <div className="flex shrink-0 items-baseline gap-1 text-right text-paper-muted">
                         {(start || editable) && rich(blockKey("experience", entry.id, "start"), "Job start date", start)}
@@ -112,8 +112,8 @@ export function ResumeDocument({
                       <div className="font-bold">{rich(blockKey("education", entry.id, "degree"), "Degree or program", entry.degree)}</div>
                       {entry.school && <span aria-hidden="true">,</span>}
                       {rich(blockKey("education", entry.id, "school"), "School", entry.school)}
-                      {entry.location && <span className="text-paper-muted">· {entry.location}</span>}
-                      {entry.location && rich(blockKey("education", entry.id, "location"), "School location", entry.location, "sr-only")}
+                      {entry.location && <span className="text-paper-muted">·</span>}
+                      {rich(blockKey("education", entry.id, "location"), "School location", entry.location, "text-paper-muted")}
                     </div>
                     <div className="flex shrink-0 items-baseline gap-1 text-right text-paper-muted">
                       {rich(blockKey("education", entry.id, "start"), "Education start date", fmtDate(entry.start))}
@@ -131,17 +131,17 @@ export function ResumeDocument({
         return resume.skills.length || editable ? (
           <section key={key}>
             {heading(key)}
-            <p className="flex flex-wrap items-baseline gap-x-1">
+            <div className="flex flex-wrap items-baseline gap-x-1">
               {resume.skills.map((skill, index) => {
                 const itemId = blockItemId(resume, "skills", index);
                 return (
-                  <span className="inline-flex items-baseline" key={itemId}>
+                  <div className="inline-flex items-baseline" key={itemId}>
                     {index > 0 && <span aria-hidden="true">, </span>}
                     {rich(blockKey("skills", itemId), `Skill ${index + 1}`, skill, "resume-inline-editor")}
-                  </span>
+                  </div>
                 );
               })}
-            </p>
+            </div>
           </section>
         ) : null;
       case "projects":
@@ -176,13 +176,13 @@ export function ResumeDocument({
             <ul className="list-disc pl-5">
               {resume.certifications.map((certification) => (
                 <li className="resume-entry" key={certification.id}>
-                  <span className="inline-flex flex-wrap items-baseline gap-x-1">
+                  <div className="flex flex-wrap items-baseline gap-x-1">
                     <div className="font-bold">{rich(blockKey("certifications", certification.id, "name"), "Certification name", certification.name)}</div>
                     {certification.issuer && <span aria-hidden="true">,</span>}
                     {rich(blockKey("certifications", certification.id, "issuer"), "Certification issuer", certification.issuer)}
                     {certification.date && <span aria-hidden="true">·</span>}
                     {rich(blockKey("certifications", certification.id, "date"), "Certification date", fmtDate(certification.date))}
-                  </span>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -235,10 +235,10 @@ export function ResumeDocument({
             ["linkedin", p.linkedin],
             ["website", p.website],
           ] as const).filter(([, value]) => value).map(([field, value], index) => (
-            <span className="inline-flex items-baseline gap-2" key={field}>
+            <div className="inline-flex items-baseline gap-2" key={field}>
               {index > 0 && <span aria-hidden="true">|</span>}
               {rich(blockKey("personal", field), `Contact ${field}`, value, "resume-inline-editor")}
-            </span>
+            </div>
           ))}
         </div>
       </header>
