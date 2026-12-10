@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   AlignCenter,
   AlignJustify,
@@ -18,6 +18,7 @@ import {
   Undo2,
 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
+import type { RichDocumentNode, TemplateId } from "@/lib/resume/types";
 import { Button } from "@/components/ui/button";
 import {
   addBlankCustomSection,
@@ -63,7 +64,8 @@ function normalizedDate(value: string): string {
   const written = /^([a-z]+)[,\s]+(\d{4})$/i.exec(trimmed);
   if (!written?.[1] || !written[2]) return trimmed;
   const months = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
-  const monthIndex = months.findIndex((month) => month.startsWith(written[1]!.toLowerCase()));
+  const monthName = written[1].toLowerCase();
+  const monthIndex = months.findIndex((month) => month.startsWith(monthName));
   return monthIndex < 0 ? trimmed : `${written[2]}-${String(monthIndex + 1).padStart(2, "0")}`;
 }
 
@@ -72,7 +74,7 @@ function isDateBlock(key: string): boolean {
     try { return decodeURIComponent(segment); } catch { return segment; }
   });
   return (segments[0] === "experience" || segments[0] === "education") && ["start", "end"].includes(segments[2] ?? "")
-    || segments[0] === "certifications" && segments[2] === "date";
+    || (segments[0] === "certifications" && segments[2] === "date");
 }
 
 function InlineToolbarButton({
@@ -85,7 +87,7 @@ function InlineToolbarButton({
   label: string;
   editor: Editor | null;
   active?: boolean;
-  children: React.ReactNode;
+    children: ReactNode;
   onClick: () => void;
 }) {
   return (
@@ -170,8 +172,8 @@ function TemplateGallery({
 }: {
   category: TemplateCategory | "All";
   setCategory: (category: TemplateCategory | "All") => void;
-  onSelect: (id: (typeof RESUME_TEMPLATES)[number]["id"]) => void;
-  selected: (typeof RESUME_TEMPLATES)[number]["id"];
+  onSelect: (id: TemplateId) => void;
+  selected: TemplateId;
   name: string;
   title: string;
 }) {
@@ -290,8 +292,8 @@ export function DocumentStudio() {
 
   useEffect(() => setActiveEditor(null), [resume.id]);
 
-  const template = useMemo(() => templateFor(resume.template), [resume.template]);
-  const handleTextChange = (key: string, value: string, content: Parameters<NonNullable<React.ComponentProps<typeof ResumeDocument>["onTextChange"]>>[2]) => {
+  const template = templateFor(resume.template);
+  const handleTextChange = (key: string, value: string, content: RichDocumentNode) => {
     const canonicalValue = isDateBlock(key) ? normalizedDate(value) : value;
     update((current) => setDocumentText(current, key, canonicalValue, content));
   };
